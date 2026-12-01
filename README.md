@@ -44,27 +44,27 @@ O projeto adota o princípio de **um arquivo por classe/interface** dentro do di
 
 ```text
 petcare/
-├── .htaccess                     # Reescrita de URLs, UTF-8 estático, repasse de Authorization e proteção de .git
-├── banco.sql                     # Criação idempotente do banco petcare, 4 tabelas e seeds
-├── index.php                     # Front Controller, roteador HTTP e boundary global de exceções (ApiException/Throwable)
-├── requisicoes.http              # Suíte de testes com 48 cenários encadeados (REST Client)
+├── .htaccess                     # Reescrita de URLs, UTF-8 e repasse do header Authorization
+├── banco.sql                     # Criação do banco petcare, 4 tabelas e dados iniciais
+├── index.php                     # Front Controller, roteador HTTP e tratamento global de erros
+├── requisicoes.http              # Suíte de testes com 48 cenários (REST Client)
 ├── README.md                     # Guia rápido e documentação principal
 ├── docs/
-│   └── MER.md                    # Modelagem de Dados (MER), Diagrama Mermaid e Mapeamento Relacional
+│   └── MER.md                    # Modelagem de Dados (MER) e Mapeamento Relacional
 └── src/
     ├── ApiException.php          # Exceção HTTP estruturada (400, 401, 404, 409, 422)
-    ├── Serializavel.php          # Interface de contrato para serialização JSON (toArray)
-    ├── Validavel.php             # Interface de contrato para validação de domínio (validar)
-    ├── EntidadeBase.php          # Classe abstrata base (herança, protected $id > 0, múltiplas interfaces)
-    ├── Tutor.php                 # Entidade de domínio Tutor (criarDeRequisicao / deLinhaBanco)
-    ├── Pet.php                   # Entidade de domínio Pet (criarDeRequisicao / deLinhaBanco)
-    ├── CredencialLogin.php       # Objeto de valor para autenticação (implements Validavel)
-    ├── RepositorioBase.php       # Classe abstrata base de persistência (protected PDO $pdo)
-    ├── TutorRepositorio.php      # Persistência CRUD de Tutores (anti-TOCTOU com rowCount e ApiException)
-    ├── PetRepositorio.php        # Persistência CRUD de Pets (anti-TOCTOU com rowCount e ApiException)
-    ├── AutenticacaoServico.php   # Serviço de sessão Bearer Token por composição sobre PDO
-    ├── BancoDados.php            # Classe final de conexão PDO (env DB_*, ATTR_EMULATE_PREPARES=false, strict sql_mode)
-    └── Http.php                  # Classe final de I/O JSON, validação polimórfica e headers de segurança
+    ├── Serializavel.php          # Interface para serialização JSON (toArray)
+    ├── Validavel.php             # Interface para validação de domínio (validar)
+    ├── EntidadeBase.php          # Classe abstrata base das entidades
+    ├── Tutor.php                 # Entidade de domínio Tutor
+    ├── Pet.php                   # Entidade de domínio Pet
+    ├── CredencialLogin.php       # Credenciais e validação de login
+    ├── RepositorioBase.php       # Classe abstrata base dos repositórios PDO
+    ├── TutorRepositorio.php      # Persistência CRUD de Tutores
+    ├── PetRepositorio.php        # Persistência CRUD de Pets
+    ├── AutenticacaoServico.php   # Serviço de autenticação via Bearer Token
+    ├── BancoDados.php            # Conexão PDO com MySQL/MariaDB
+    └── Http.php                  # Leitura JSON, validação e envio de respostas HTTP
 ```
 
 ---
@@ -112,27 +112,16 @@ Na chave estrangeira `pets.tutor_id -> tutores.id`, adotou-se a política **`ON 
 
 ## 🧪 Testando as Rotas (Thunder Client & REST Client)
 
-### Opção 1: Thunder Client (Interface Gráfica no VS Code)
-O [**Thunder Client**](https://www.thunderclient.com) é um cliente HTTP leve, 100% local e integrado ao VS Code, ideal para organizar coleções, gerenciar variáveis de ambiente e validar rotas com autenticação **Bearer Token** sem sair do editor.
-
+### Opção 1: Thunder Client (VS Code)
 1. Instale a extensão **Thunder Client** (`rangav.vscode-thunder-client`) no VS Code.
-2. Crie e ative um **Environment** na aba **Env** contendo a variável `token` (pode começar vazia). Na coleção **PetCare API** no Thunder Client, a requisição **1.1 Login (200 OK)** já vem configurada com o teste declarativo **Set Env Var** (`json.token` -> `{{token}}`), preenchendo a variável automaticamente no plano gratuito sem depender de scripts pagos.
-3. Configure (ou utilize na coleção **PetCare API**) a **Base URL** como `http://localhost/petcare` e o header `Content-Type: application/json`.
-4. **Fluxo de Autenticação (`Bearer Token`):**
-   - Envie um `POST` para `/login` com o corpo JSON:
-     ```json
-     {
-       "email": "admin@petcare.com.br",
-       "senha": "123456"
-     }
-     ```
-   - Nas rotas protegidas (`POST`, `PUT`, `DELETE` e `POST /logout`), utilize **Auth -> Bearer** apontando para `{{token}}` (ou cole o token retornado no `200 OK` do login).
+2. Envie `POST http://localhost/petcare/login` com header `Content-Type: application/json` e uma das credenciais de teste (`email` e `senha`) no corpo JSON.
+3. Nas rotas protegidas (`POST`, `PUT`, `DELETE` e `POST /logout`), informe o `token` retornado na aba **Auth -> Bearer**.
 
-### Opção 2: Arquivo `requisicoes.http` (Suíte de Testes Pronta)
-O repositório inclui o arquivo [`requisicoes.http`](requisicoes.http) com **48 cenários de teste documentados** (casos de sucesso e validações de erro `400`, `401`, `404`, `409` e `422`), pronto para execução na extensão **REST Client** (`humao.rest-client`) do VS Code:
+### Opção 2: Arquivo `requisicoes.http` (Suíte Pronta)
+O arquivo [`requisicoes.http`](requisicoes.http) reúne **48 cenários** (sucesso e erros `400`, `401`, `404`, `409` e `422`) para a extensão **REST Client** (`humao.rest-client`) do VS Code:
 
-1. Execute a requisição `1.1` (`POST /login`) — ela possui `# @name login`, preenchendo automaticamente `@token = {{login.response.body.token}}` para todas as rotas protegidas seguintes.
-2. Execute os demais cenários na ordem (`1.1` a `6.4`). Para rodar a suíte novamente do zero, reimporte [`banco.sql`](banco.sql).
+1. Execute a requisição `1.1` (`POST /login`) — a variável `@token` é preenchida automaticamente para as rotas protegidas seguintes.
+2. Execute os demais cenários na ordem (`1.1` a `6.4`). Para reiniciar os dados, reimporte [`banco.sql`](banco.sql).
 
 ---
 
