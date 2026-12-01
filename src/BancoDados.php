@@ -8,6 +8,8 @@ final class BancoDados
 {
     private const ERROS_CONEXAO_REDE = [2002, 2003, 2006];
 
+    private const ERROS_RETENTAVEIS = [2002, 2003, 2006, 1045, 1049];
+
     private string $host;
     private string $banco;
     private string $usuario;
@@ -38,7 +40,7 @@ final class BancoDados
         ];
 
         $portaEnv = getenv('DB_PORT');
-        $portas = ($portaEnv !== false && $portaEnv !== '') ? [$portaEnv] : ['3306', '3307'];
+        $portas = ($portaEnv !== false && $portaEnv !== '') ? [$portaEnv] : ['3307', '3306'];
 
         $pdo = null;
         $ultimoErro = null;
@@ -56,8 +58,13 @@ final class BancoDados
                 $ultimoErro = $e;
                 $codigoDriver = $e->errorInfo[1] ?? null;
                 $ehUltimo = ($indice === count($portas) - 1);
-                if ($ehUltimo || !in_array($codigoDriver, self::ERROS_CONEXAO_REDE, true)) {
+                if (!in_array($codigoDriver, self::ERROS_RETENTAVEIS, true)) {
                     error_log('[PetCare DB] Falha ao conectar na porta ' . $porta . ': ' . $e->getMessage());
+                    throw new RuntimeException('Erro de conexão com o banco de dados.', 0, $e);
+                }
+
+                error_log('[PetCare DB] Falha ao conectar na porta ' . $porta . ': ' . $e->getMessage());
+                if ($ehUltimo) {
                     throw new RuntimeException('Erro de conexão com o banco de dados.', 0, $e);
                 }
             }
